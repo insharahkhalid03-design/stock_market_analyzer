@@ -22,24 +22,42 @@ with st.sidebar:
     st.divider()
     st.caption("Enter any valid stock ticker e.g. AAPL, TSLA, MSFT, AMZN")
 
-# ── FETCH DATA FROM YAHOO FINANCE API ────────────────────────
+# ── NEW CACHED DATA FETCHING ─────────────────────────────────
+@st.cache_data(ttl=3600)  # Saves data for 1 hour to prevent IP blocks
+def get_clean_data(ticker, period):
+    stock = yf.Ticker(ticker)
+    df = stock.history(period=period).reset_index()
+    
+    # Fix for 2026 yfinance Multi-Index columns
+    if isinstance(df.columns, pd.MultiIndex):
+        df.columns = df.columns.get_level_values(0)
+        
+    return df, stock.info
+
+# ── UPDATED FETCH LOGIC ──────────────────────────────────────
 if fetch or "data" not in st.session_state:
     with st.spinner(f"Fetching {ticker} data..."):
         try:
-            # Simple and clean—let yfinance handle the rest
-            raw = yf.Ticker(ticker)
-            df = raw.history(period=period).reset_index()
+            df, info = get_clean_data(ticker, period)
             
             if df.empty:
-                st.error("Yahoo returned no data. Try a different ticker like 'TSLA'.")
+                st.error(f"No data found for '{ticker}'. Yahoo is currently blocking this request.")
                 st.stop()
-                
-            st.session_state.data = df
-            st.session_state.info = raw.info
-            # ... (keep your other session_state lines here)
+            
+            st.session_state.data   = df
+            st.session_state.info   = info
+            st.session_state.ticker = ticker
+            st.session_state.period = period
+            st.session_state.pcol   = price_col
         except Exception as e:
-            st.error(f"Yahoo Finance Error: {e}")
+            if "Too Many Requests" in str(e) or "429" in str(e):
+                st.error("🚨 Yahoo Finance is temporarily blocking the Streamlit server.")
+                st.info("💡 **FIX:** Wait 5-10 minutes for the block to reset, or try a different ticker.")
+            else:
+                st.error(f"Error: {e}")
             st.stop()
+
+# Assign variables from session state
 df   = st.session_state.data
 info = st.session_state.info
 pcol = st.session_state.pcol
@@ -55,6 +73,7 @@ df["RSI"]       = 100 - (100 / (1 + (
                     prices.diff().clip(lower=0).rolling(14).mean() /
                     (-prices.diff().clip(upper=0)).rolling(14).mean()
                   )))
+
 volatility  = prices.std()
 avg_change  = df["Change"].mean()
 last_price  = prices.iloc[-1]
@@ -98,7 +117,6 @@ plt.close(fig_candle)
 
 # ── DAILY CHANGE + PERCENT CHANGE ────────────────────────────
 col1, col2 = st.columns(2)
-
 with col1:
     st.subheader("📊 Daily Price Change")
     colors = ["green" if v >= 0 else "red" for v in df["Change"]]
@@ -146,7 +164,7 @@ plt.close(fig_pred)
 
 trend = "▲ Upward" if pred[-1] > last_price else "▼ Downward"
 st.markdown(f"**Predicted Trend:** {trend}  ·  "
-            f"Predicted price in 30 days: **${pred[-1]:.2f}**  ·  "
+            f"Predicted price in 30 days: **${pred[-1]:.2f}** ·  "
             f"Current: **${last_price:.2f}**")
 
 # ── PREDICTION TABLE ─────────────────────────────────────────
