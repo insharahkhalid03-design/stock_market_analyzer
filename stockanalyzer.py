@@ -24,34 +24,21 @@ with st.sidebar:
 
 # ── FETCH DATA FROM YAHOO FINANCE API ────────────────────────
 if fetch or "data" not in st.session_state:
-    with st.spinner(f"Fetching {ticker} data from Yahoo Finance..."):
+    with st.spinner(f"Fetching {ticker} data..."):
         try:
-            # Let yfinance handle the browser impersonation automatically
+            # Simple and clean—let yfinance handle the rest
             raw = yf.Ticker(ticker)
-            df  = raw.history(period=period).reset_index()
+            df = raw.history(period=period).reset_index()
             
             if df.empty:
-                st.error(f"No data found for '{ticker}'. Check the ticker symbol.")
+                st.error("Yahoo returned no data. Try a different ticker like 'TSLA'.")
                 st.stop()
-            
-            st.session_state.data   = df
-            st.session_state.info   = raw.info
-            st.session_state.ticker = ticker
-            st.session_state.period = period
-            st.session_state.pcol   = price_col
-        except Exception as e:
-            st.error(f"Error fetching data: {e}")
-            st.info("Yahoo Finance is blocking the cloud server. Wait 1-2 minutes and try again.")
-            st.stop()
                 
-            st.session_state.data   = df
-            st.session_state.info   = raw.info
-            st.session_state.ticker = ticker
-            st.session_state.period = period
-            st.session_state.pcol   = price_col
+            st.session_state.data = df
+            st.session_state.info = raw.info
+            # ... (keep your other session_state lines here)
         except Exception as e:
-            st.error(f"Error fetching data: {e}")
-            st.info("Yahoo Finance may be temporarily blocking requests. Try again in a few minutes.")
+            st.error(f"Yahoo Finance Error: {e}")
             st.stop()
 df   = st.session_state.data
 info = st.session_state.info
