@@ -26,17 +26,23 @@ with st.sidebar:
 if fetch or "data" not in st.session_state:
     with st.spinner(f"Fetching {ticker} data from Yahoo Finance..."):
         try:
-            # We add a session with a headers to avoid "Rate Limited" errors
-            import requests
-            session = requests.Session()
-            session.headers.update({'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'})
-            
-            raw = yf.Ticker(ticker, session=session)
+            # Let yfinance handle the browser impersonation automatically
+            raw = yf.Ticker(ticker)
             df  = raw.history(period=period).reset_index()
             
             if df.empty:
                 st.error(f"No data found for '{ticker}'. Check the ticker symbol.")
                 st.stop()
+            
+            st.session_state.data   = df
+            st.session_state.info   = raw.info
+            st.session_state.ticker = ticker
+            st.session_state.period = period
+            st.session_state.pcol   = price_col
+        except Exception as e:
+            st.error(f"Error fetching data: {e}")
+            st.info("Yahoo Finance is blocking the cloud server. Wait 1-2 minutes and try again.")
+            st.stop()
                 
             st.session_state.data   = df
             st.session_state.info   = raw.info
