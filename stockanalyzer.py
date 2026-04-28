@@ -26,11 +26,18 @@ with st.sidebar:
 if fetch or "data" not in st.session_state:
     with st.spinner(f"Fetching {ticker} data from Yahoo Finance..."):
         try:
-            raw = yf.Ticker(ticker)
+            # We add a session with a headers to avoid "Rate Limited" errors
+            import requests
+            session = requests.Session()
+            session.headers.update({'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'})
+            
+            raw = yf.Ticker(ticker, session=session)
             df  = raw.history(period=period).reset_index()
+            
             if df.empty:
                 st.error(f"No data found for '{ticker}'. Check the ticker symbol.")
                 st.stop()
+                
             st.session_state.data   = df
             st.session_state.info   = raw.info
             st.session_state.ticker = ticker
@@ -38,8 +45,8 @@ if fetch or "data" not in st.session_state:
             st.session_state.pcol   = price_col
         except Exception as e:
             st.error(f"Error fetching data: {e}")
+            st.info("Yahoo Finance may be temporarily blocking requests. Try again in a few minutes.")
             st.stop()
-
 df   = st.session_state.data
 info = st.session_state.info
 pcol = st.session_state.pcol
